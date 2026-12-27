@@ -9,11 +9,13 @@
 The PowerVR build of WWE Immortals 2.6.3 ships PVRTC textures, which Mali GPUs can't read. This is a tiny library that sits between the game and the graphics driver:
 
 - when the game asks what the GPU supports, it adds PVRTC to the answer
-- when the game uploads a PVRTC texture, it unpacks it to plain RGBA first
+- when the game uploads a PVRTC texture, it unpacks it and re-compresses it to ETC2, which Mali can read, using all CPU cores. GPUs without ETC2 get plain RGBA
 
 Everything else goes straight to the real driver.
 
 It also cuts the game off from the internet. The servers are dead, the old ad trackers aren't worth talking to, and the game can hang looking for files that no longer exist. The patch removes the internet permission and makes every network call answer "no connection", so you can leave your Wi-Fi on while you play.
+
+And it uses more of your screen: the game was stuck at 1.86:1, now it goes up to 2.03:1 with the navigation buttons hidden (swipe from the edge to get them back). Any wider and the menu artwork runs out. That's `MAX_ASPECT` in `patch.py` if you want to try.
 
 **Tested on:** one Galaxy A33 (Mali-G68, Android 16). Menus and two arenas looked right at about 60 fps in a short test. That is the entire test matrix.
 
@@ -42,7 +44,8 @@ Skip the `chmod` and the game crashes on launch. The first launch after the perm
 
 ## Known slop
 
-- Textures end up 8 to 16 times bigger in memory. The game peaked around 840 MB for me.
+- Textures get compressed twice, so they lose a little quality. I can't see it.
+- ETC2 textures still take up to 4 times the memory of the originals. The game used about 430 MB at the start of a match.
 - The library is compiled for ARMv8 CPUs running 32-bit code, so it won't work on really old phones.
 - Sound, long sessions, the store and later arenas are untested.
 - No support, no roadmap. Fork it if you want it to be good.

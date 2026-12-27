@@ -1,5 +1,6 @@
 """Rewrite the game's Java code so every network call fails the way it does with no connection.
-Needed because removing the INTERNET permission alone makes Android throw SecurityException, which old SDKs don't catch."""
+Needed because removing the INTERNET permission alone makes Android throw SecurityException, which old SDKs don't catch.
+Also hides the navigation buttons while playing, since this is where the Java code gets edited."""
 import re, subprocess, tempfile
 from pathlib import Path
 TOOLS = Path(__file__).resolve().parent / "tools"
@@ -39,6 +40,14 @@ def rewrite(dex: bytes) -> bytes:
         a, k = re.subn(r"(?ms)^\.method public beginUserInitiatedSignIn\(Z\)V.*?^\.end method", ".method public beginUserInitiatedSignIn(Z)V\n    .locals 1\n"
                        "    const/4 v0, 0x0\n    invoke-virtual {p0, v0}, " + me + "->notifyListener(Z)V\n    return-void\n.end method", g.read_text())
         assert k == 1; g.write_text(a)
+        # Immersive mode, set before the drawing surface exists and again whenever the game regains focus.
+        g = t / "s/com/epicgames/virtuos/UnrealEngine3/UE3JavaApp.smali"
+        a, k = re.subn(r"(?ms)(^\.method (?:protected onResume\(\)V|public onWindowFocusChanged\(Z\)V)\n.*?^    \.prologue\n)",
+                       r"\1    invoke-static/range {p0 .. p0}, Loffline/Net;->immersive(Landroid/app/Activity;)V\n", g.read_text())
+        assert k == 2; g.write_text(a)
+        stubs["immersive"] = (".method public static immersive(Landroid/app/Activity;)V\n    .locals 2\n    invoke-virtual {p0}, Landroid/app/Activity;->getWindow()Landroid/view/Window;\n"
+                              "    move-result-object v0\n    invoke-virtual {v0}, Landroid/view/Window;->getDecorView()Landroid/view/View;\n    move-result-object v0\n    const/16 v1, 0x1706\n"
+                              "    invoke-virtual {v0, v1}, Landroid/view/View;->setSystemUiVisibility(I)V\n    return-void\n.end method\n")
         stubs["fail"] = ('.method public static fail()V\n    .locals 2\n    new-instance v0, Ljava/net/UnknownHostException;\n    const-string v1, "offline build"\n'
                          "    invoke-direct {v0, v1}, Ljava/net/UnknownHostException;-><init>(Ljava/lang/String;)V\n    throw v0\n.end method\n")
         (t / "s/offline").mkdir(); (t / "s/offline/Net.smali").write_text(".class public final Loffline/Net;\n.super Ljava/lang/Object;\n\n" + "\n".join(stubs.values()))
