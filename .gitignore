@@ -3,3 +3,5 @@ build/
 *.xapk
 *.obb
 *.keystore
+tools/
+__pycache__/
