@@ -1,0 +1,51 @@
+# SlopMania
+
+*WWE Immortals, back from the dead on Mali phones.*
+
+**This project is intentionally slop.** WWE Immortals was shut down in 2019, nostalgia got the best of me, and I wanted to play it again so I let Claude rain carnage and here we are. It's mostly AI-written, it does one thing for one game, and it worked on my phone. Expect nothing more. Maybe I will tinker to have fun lol.
+
+## What it does
+
+The PowerVR build of WWE Immortals 2.6.3 ships PVRTC textures, which Mali GPUs can't read. This is a tiny library that sits between the game and the graphics driver:
+
+- when the game asks what the GPU supports, it adds PVRTC to the answer
+- when the game uploads a PVRTC texture, it unpacks it to plain RGBA first
+
+Everything else goes straight to the real driver.
+
+**Tested on:** one Galaxy A33 (Mali-G68, Android 16). Menus and two arenas looked right at about 60 fps in a short test. That is the entire test matrix.
+
+## What you need
+
+- your own copy of the original 2.6.3 PowerVR APK and its two OBB files. **There are no game files here**
+- a phone that still runs 32-bit apps: `adb shell getprop ro.product.cpu.abilist` must list `armeabi-v7a`
+- Python 3, `clang`, `lld`, a JDK and `adb`
+
+## Use
+
+Uninstall any existing copy of the game first. That deletes its save.
+
+```sh
+python3 patch.py your-own.apk
+adb install --bypass-low-target-sdk-block build/patched.apk
+
+P=com.wb.wwe.brawler2014
+adb shell mkdir -p /sdcard/Android/obb/$P
+adb push main.5109.$P.obb patch.5109.$P.obb /sdcard/Android/obb/$P/
+adb shell "chmod 775 /sdcard/Android/obb/$P; chmod 664 /sdcard/Android/obb/$P/*.obb"
+```
+
+Skip the `chmod` and the game crashes on launch. Turn off Wi-Fi and mobile data before opening it, or it may hang looking for servers that no longer exist. Only the single-player part works.
+
+## Known slop
+
+- Textures end up 8 to 16 times bigger in memory. The game peaked around 840 MB for me.
+- The library is compiled for ARMv8 CPUs running 32-bit code, so it won't work on really old phones.
+- Sound, long sessions and later arenas are untested.
+- No support, no roadmap. Fork it if you want it to be good.
+
+## Legal
+
+Unofficial fan project, not affiliated with or endorsed by WWE, Warner Bros., NetherRealm Studios or Imagination Technologies. All trademarks belong to their owners.
+
+MIT licensed. The PVRTC decoder is based on Imagination's [PowerVR Native SDK](https://github.com/powervr-graphics/Native_SDK), also MIT.
